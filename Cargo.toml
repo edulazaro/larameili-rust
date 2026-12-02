@@ -1,0 +1,21 @@
+[package]
+name = "larameili"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+description = "Larameili for Laravel Rust: Eloquent-style models for Meilisearch, where the index is the primary store."
+repository = "https://github.com/edulazaro/larameili-rust"
+readme = "README.md"
+keywords = ["meilisearch", "laravel", "search", "vector-search", "odm"]
+categories = ["web-programming", "database"]
+include = ["src/**", "Cargo.toml", "README.md", "LICENSE.md"]
+
+[dependencies]
+laravel-rust = { version = "0.1", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt", "time"] }

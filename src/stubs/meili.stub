@@ -1,0 +1,19 @@
+use larameili::Meili;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct {{ class }} {
+    pub id: String,
+}
+
+impl Meili for {{ class }} {
+    const INDEX: &'static str = "{{ index }}";
+
+    const PRIMARY_KEY: &'static str = "id";
+
+    const SEARCHABLE: &'static [&'static str] = &[];
+
+    const FILTERABLE: &'static [&'static str] = &[];
+
+    const SORTABLE: &'static [&'static str] = &[];
+}
