@@ -334,7 +334,9 @@ Article::import(documents).await?;              // batches of 1000, waiting for 
 Article::import_in_batches(documents, 500, false).await?;
 ```
 
-Each call returns the Meilisearch `Task`, or `None` when there was nothing to do. `import()` returns the number of documents sent.
+Each call returns the Meilisearch `Task`, or `None` when there was nothing to do. `import()` returns the number of documents indexed, and fails when Meilisearch rejects a batch: it waits for each batch and a task that finished as `failed` is a `LarameiliError::TaskFailed`, whose message carries the error code and the message of Meilisearch, such as ``Meilisearch task 271 (documentAdditionOrUpdate) failed [invalid_document_id]: Document identifier `"cómo-instalar-rust"` is invalid. ...``. A document id may only hold letters without accents, digits, hyphens and underscores, so `slug()` is not enough when the title has accents: use `ascii()` first.
+
+`import_in_batches(documents, size, false)` does not wait, so nothing is checked: the number it returns is what was **sent**, not what was indexed, and Meilisearch can still refuse the batches afterwards. When you need to know, use `insert()`, which returns the `Task`, and then `task.wait()` and `task.failed()`.
 
 ## Waiting for tasks
 
@@ -436,6 +438,7 @@ In your own application's tests, point `LarameiliConfig` at a Meilisearch of you
 
 - **Models are typed.** The document is a struct and the index is the `Meili` trait implemented for it, with constants in place of `protected static` properties. Attributes are fields, not magic properties, so there is no `__get`, no `$model->missing` returning `null`, and a field the struct does not declare is not kept.
 - **Casts are field types**, with `casts::datetime` and `casts::array` for the two that need more. `$casts` itself does not exist.
+- **`import()` fails when Meilisearch rejects a batch.** PHP's `import()` waits for each batch but never looks at the finished task, so it returns the number of documents sent even when the index stayed empty. Here a batch that waits and fails is a `LarameiliError::TaskFailed` with the error code and message of the task, and the count only includes batches that succeeded. Without waiting (`wait = false`) the count is still what was sent.
 - **`where` is `where_`, and there is no overloading.** PHP's three-argument `where('year', '>', 2000)` is `where_op("year", ">", 2000)`. The same goes for the methods with an optional argument: `first()`/`first_matching(q)`, `count()`/`count_matching(q)`, `exists()`/`exists_matching(q)`, `paginate(n)`/`paginate_matching(n, page, q)`, `semantic(r)`/`semantic_with(r, embedder)`, `search(q)`/`search_with(q, options)`, `all(limit)`/`all_from(limit, offset)`, `order_by_distance(...)`/`order_by_distance_in(..., direction)`, `import(docs)`/`import_in_batches(docs, size, wait)`.
 - **`save(wait: true)` is `save_and_wait()`**, and `delete(wait: true)` is `delete_and_wait()`. Writes return the `Task`, where PHP returns `true`, so `task.wait()` is the other way to wait. `wait_for_task(&task, timeout_ms)` takes the polling interval from the client: use `Client::wait_for_task(uid, timeout_ms, interval_ms)` to set it.
 - **`update()` exists here.** It updates one document with `update_many`'s semantics; PHP only has `updateMany`.

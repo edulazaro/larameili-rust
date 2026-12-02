@@ -523,6 +523,42 @@ async fn import_sends_documents_in_batches(_app: Application) -> larameili::Resu
 }
 
 #[laravel::test(app = create)]
+async fn an_import_that_meilisearch_rejects_is_an_error_when_it_waits(_app: Application) -> larameili::Result<()> {
+    Article::sync().await?;
+
+    let rejected = || {
+        vec![article(
+            "cómo-instalar-rust",
+            "Cómo instalar Rust",
+            Status::Published,
+            1,
+            0,
+        )]
+    };
+
+    let error = Article::import(rejected())
+        .await
+        .expect_err("an id with an accent is refused");
+
+    assert!(matches!(error, LarameiliError::TaskFailed(_)), "{error}");
+    assert!(error.to_string().contains("[invalid_document_id]"), "{error}");
+    assert!(error.to_string().contains("cómo-instalar-rust"), "{error}");
+
+    let sent = Article::import_in_batches(rejected(), 10, false).await?;
+
+    assert_eq!(sent, 1, "without waiting the count is what was sent");
+
+    let task = Article::insert(rejected()).await?.expect("a task").wait().await?;
+
+    assert!(task.failed());
+    assert_eq!(Article::query().count().await?, 0);
+
+    cleanup().await;
+
+    Ok(())
+}
+
+#[laravel::test(app = create)]
 async fn all_lists_without_searching(_app: Application) -> larameili::Result<()> {
     Product::sync().await?;
     seed_products().await;

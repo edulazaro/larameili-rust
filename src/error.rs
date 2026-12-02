@@ -78,17 +78,20 @@ impl fmt::Display for LarameiliError {
             Self::Timeout { task, waited_ms } => {
                 write!(f, "Meilisearch task {task} did not finish within {waited_ms} ms")
             }
-            Self::TaskFailed(task) => write!(
-                f,
-                "Meilisearch task {} ({}) {}: {}",
-                task.uid,
-                task.kind,
-                task.status,
-                task.error
-                    .as_ref()
+            Self::TaskFailed(task) => {
+                let error = task.error.as_ref();
+                let code = error.and_then(|error| error["code"].as_str());
+                let message = error
                     .and_then(|error| error["message"].as_str())
-                    .unwrap_or("no reason given")
-            ),
+                    .unwrap_or("no reason given");
+
+                write!(f, "Meilisearch task {} ({}) {}", task.uid, task.kind, task.status)?;
+
+                match code {
+                    Some(code) => write!(f, " [{code}]: {message}"),
+                    None => write!(f, ": {message}"),
+                }
+            }
             Self::Relation(error) => write!(f, "A relation failed to load: {error}"),
         }
     }

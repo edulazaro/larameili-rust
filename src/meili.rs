@@ -306,12 +306,23 @@ pub trait Meili: Serialize + DeserializeOwned + Send + Sync + Sized + 'static {
     }
 
     /// Stream documents into the index in batches of 1000, waiting for each one so a long import
-    /// cannot outrun the engine. Returns the number of documents sent.
+    /// cannot outrun the engine. Returns the number of documents indexed.
+    ///
+    /// # Errors
+    ///
+    /// Fails with [`LarameiliError::TaskFailed`] when Meilisearch rejects a batch, for instance a
+    /// document whose id has characters it does not accept. The message carries the error code and
+    /// message of the task. PHP returns the count anyway.
     fn import<T: Serialize>(documents: impl IntoIterator<Item = T>) -> impl Future<Output = Result<usize>> + Send {
         Self::import_in_batches(documents, 1000, true)
     }
 
     /// [`Meili::import`] with your own batch size, and the choice of waiting for each batch.
+    ///
+    /// With `wait` the batches are checked as they finish and a failed one is an error. Without it
+    /// nothing is checked: the number returned is what was SENT, not what was indexed, because
+    /// Meilisearch processes the batches later and can still refuse them. Use [`Meili::insert`] to get
+    /// the tasks, then [`Task::wait`](crate::Task::wait) and [`Task::failed`](crate::Task::failed).
     fn import_in_batches<T: Serialize>(
         documents: impl IntoIterator<Item = T>,
         batch_size: usize,
@@ -327,7 +338,11 @@ pub trait Meili: Serialize + DeserializeOwned + Send + Sync + Sized + 'static {
                 let task = Self::index().add_documents(batch.to_vec(), Self::PRIMARY_KEY).await?;
 
                 if wait {
-                    Self::wait_for_task(&task, 120_000).await?;
+                    let task = Self::wait_for_task(&task, 120_000).await?;
+
+                    if task.failed() {
+                        return Err(LarameiliError::TaskFailed(Box::new(task)));
+                    }
                 }
 
                 imported += batch.len();
